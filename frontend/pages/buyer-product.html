@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Details - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <a href="buyer-cart.html" style="color:#fff;position:relative">🛒 <span class="cart-badge" id="cart-badge" style="display:none">0</span></a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">B</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Buyer</div><div class="role" id="sidebar-role">buyer</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="buyer-dashboard.html" class="sidebar-link"><span class="icon">🏠</span> Dashboard</a>
+      <a href="buyer-browse.html" class="sidebar-link"><span class="icon">🛍️</span> Browse Products</a>
+      <a href="buyer-cart.html" class="sidebar-link"><span class="icon">🛒</span> My Cart</a>
+      <a href="buyer-orders.html" class="sidebar-link"><span class="icon">📦</span> My Orders</a>
+      <div class="sidebar-section">More</div>
+      <a href="buyer-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div style="margin-bottom:16px"><a href="buyer-browse.html" style="color:var(--primary);font-weight:600">← Back to Browse</a></div>
+    <div id="product-detail"></div>
+
+    <!-- Review Section -->
+    <div class="card" style="margin-top:24px" id="review-section" style="display:none">
+      <div class="card-header"><h3>⭐ Reviews & Ratings</h3></div>
+      <div class="card-body">
+        <div id="reviews-list"></div>
+        <hr style="margin:20px 0;border-color:var(--border)">
+        <h4 style="margin-bottom:12px">Write a Review</h4>
+        <div class="form-group">
+          <label class="form-label">Rating</label>
+          <div class="star-input" id="star-input">
+            <span onclick="setRating(1)">★</span>
+            <span onclick="setRating(2)">★</span>
+            <span onclick="setRating(3)">★</span>
+            <span onclick="setRating(4)">★</span>
+            <span onclick="setRating(5)">★</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Comment</label>
+          <textarea id="review-comment" class="form-control" rows="3" placeholder="Share your experience..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="submitReview()">Submit Review</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Order Modal -->
+  <div class="modal-overlay hidden" id="order-modal">
+    <div class="modal">
+      <div class="modal-header"><h3>Place Order</h3><button class="modal-close" onclick="closeOrderModal()">✕</button></div>
+      <div class="modal-body">
+        <div id="order-product-info" style="margin-bottom:16px;padding:12px;background:#f5f7f5;border-radius:8px"></div>
+        <div class="form-group">
+          <label class="form-label">Quantity</label>
+          <input type="number" id="order-qty" class="form-control" value="1" min="1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Delivery Address</label>
+          <textarea id="order-address" class="form-control" rows="2" placeholder="Enter delivery address..."></textarea>
+        </div>
+        <div id="order-total" style="font-size:1.1rem;font-weight:700;color:var(--primary);margin-top:8px"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeOrderModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="placeOrder()">Place Order</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('buyer')) throw new Error();
+    renderNavUser(); initSidebar(); updateCartBadge();
+
+    const productId = new URLSearchParams(window.location.search).get('id');
+    let currentProduct = null;
+    let selectedRating = 0;
+
+    async function loadProduct() {
+      if (!productId) { window.location.href = 'buyer-browse.html'; return; }
+      showLoading();
+      try {
+        currentProduct = await api.products.getOne(productId);
+        const p = currentProduct;
+        const avgRating = p.reviews?.length ? (p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length).toFixed(1) : 0;
+
+        document.getElementById('product-detail').innerHTML = `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start">
+            <div>
+              ${p.image
+                ? `<img src="http://localhost:5000${p.image}" alt="${p.name}" style="width:100%;border-radius:16px;max-height:380px;object-fit:cover">`
+                : `<div style="width:100%;height:300px;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:5rem">🌾</div>`}
+            </div>
+            <div>
+              <div style="display:flex;gap:8px;margin-bottom:8px">
+                <span class="badge badge-accepted">${p.category}</span>
+                <span class="badge badge-buyer">${p.season}</span>
+              </div>
+              <h1 style="font-size:1.8rem;font-weight:800;margin-bottom:8px">${p.name}</h1>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+                <span class="stars">${starsHtml(avgRating)}</span>
+                <span style="color:var(--text-muted);font-size:0.875rem">${avgRating} (${p.reviews?.length || 0} reviews)</span>
+              </div>
+              <div style="font-size:2rem;font-weight:800;color:var(--primary);margin-bottom:16px">${formatCurrency(p.price)} <span style="font-size:1rem;font-weight:400;color:var(--text-muted)">/ ${p.unit}</span></div>
+              <div style="background:#f5f7f5;border-radius:12px;padding:16px;margin-bottom:20px">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:0.875rem">
+                  <div><span style="color:var(--text-muted)">Available Stock</span><div style="font-weight:600">${p.quantity} ${p.unit}</div></div>
+                  <div><span style="color:var(--text-muted)">Orders Placed</span><div style="font-weight:600">${p.orderCount}</div></div>
+                  <div><span style="color:var(--text-muted)">Farmer</span><div style="font-weight:600">👨‍🌾 ${p.farmerName}</div></div>
+                  <div><span style="color:var(--text-muted)">Location</span><div style="font-weight:600">📍 ${p.farmerLocation || 'N/A'}</div></div>
+                </div>
+              </div>
+              ${p.description ? `<p style="color:var(--text-muted);margin-bottom:20px">${p.description}</p>` : ''}
+              <div style="display:flex;gap:12px;flex-wrap:wrap">
+                <button class="btn btn-primary" onclick="openOrderModal()">🛒 Order Now</button>
+                <button class="btn btn-outline" onclick='addToCart(${JSON.stringify(p).replace(/'/g, "&#39;")})'>+ Add to Cart</button>
+              </div>
+            </div>
+          </div>`;
+
+        // Reviews
+        document.getElementById('review-section').style.display = 'block';
+        const reviewsEl = document.getElementById('reviews-list');
+        if (!p.reviews?.length) {
+          reviewsEl.innerHTML = '<p style="color:var(--text-muted)">No reviews yet. Be the first to review!</p>';
+        } else {
+          reviewsEl.innerHTML = p.reviews.map(r => `
+            <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <strong>${r.buyerName}</strong>
+                <span class="stars">${starsHtml(r.rating)}</span>
+              </div>
+              <p style="font-size:0.875rem;color:var(--text-muted)">${r.comment || ''}</p>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">${timeAgo(r.createdAt)}</div>
+            </div>`).join('');
+        }
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    function openOrderModal() {
+      const p = currentProduct;
+      document.getElementById('order-product-info').innerHTML = `
+        <strong>${p.name}</strong> — ${formatCurrency(p.price)}/${p.unit}<br>
+        <span style="font-size:0.8rem;color:var(--text-muted)">Available: ${p.quantity} ${p.unit}</span>`;
+      document.getElementById('order-qty').max = p.quantity;
+      updateOrderTotal();
+      document.getElementById('order-modal').classList.remove('hidden');
+    }
+
+    function closeOrderModal() { document.getElementById('order-modal').classList.add('hidden'); }
+
+    document.addEventListener('input', (e) => { if (e.target.id === 'order-qty') updateOrderTotal(); });
+    function updateOrderTotal() {
+      if (!currentProduct) return;
+      const qty = parseInt(document.getElementById('order-qty').value) || 1;
+      document.getElementById('order-total').textContent = `Total: ${formatCurrency(currentProduct.price * qty)}`;
+    }
+
+    async function placeOrder() {
+      const qty = parseInt(document.getElementById('order-qty').value);
+      const address = document.getElementById('order-address').value.trim();
+      if (!qty || qty < 1) return showToast('Enter valid quantity', 'warning');
+      try {
+        await api.orders.create({ productId, quantity: qty, deliveryAddress: address });
+        showToast('Order placed successfully!');
+        closeOrderModal();
+        window.location.href = 'buyer-orders.html';
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function setRating(n) {
+      selectedRating = n;
+      document.querySelectorAll('.star-input span').forEach((s, i) => {
+        s.style.color = i < n ? '#ffc107' : '#ddd';
+      });
+    }
+
+    async function submitReview() {
+      if (!selectedRating) return showToast('Please select a rating', 'warning');
+      const comment = document.getElementById('review-comment').value.trim();
+      try {
+        await api.products.addReview(productId, { rating: selectedRating, comment });
+        showToast('Review submitted!');
+        loadProduct();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    loadProduct();
+  </script>
+</body>
+</html>

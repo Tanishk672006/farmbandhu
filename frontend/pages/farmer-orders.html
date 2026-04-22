@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">F</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Farmer</div><div class="role" id="sidebar-role">farmer</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="farmer-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+      <a href="farmer-products.html" class="sidebar-link"><span class="icon">🌿</span> My Products</a>
+      <a href="farmer-orders.html" class="sidebar-link active"><span class="icon">📦</span> Orders</a>
+      <a href="farmer-earnings.html" class="sidebar-link"><span class="icon">💰</span> Earnings</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="farmer-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Features</a>
+      <a href="farmer-profile.html" class="sidebar-link"><span class="icon">👤</span> Profile</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>📦 Incoming Orders</h1>
+      <p>Manage and respond to buyer orders</p>
+    </div>
+
+    <!-- Filter tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap">
+      <button class="btn btn-primary btn-sm" onclick="filterOrders('all')" id="tab-all">All</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('pending')" id="tab-pending">⏳ Pending</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('accepted')" id="tab-accepted">✅ Accepted</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('delivered')" id="tab-delivered">🚚 Delivered</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('rejected')" id="tab-rejected">❌ Rejected</button>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Order ID</th><th>Product</th><th>Buyer</th><th>Qty</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+        <div id="orders-empty" class="empty-state" style="display:none">
+          <div class="empty-icon">📦</div><h3>No orders found</h3><p>Orders will appear here when buyers place them</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('farmer')) throw new Error();
+    renderNavUser(); initSidebar();
+
+    let allOrders = [];
+
+    async function loadOrders() {
+      showLoading();
+      try {
+        allOrders = await api.orders.getFarmer();
+        renderOrders(allOrders);
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    function filterOrders(status) {
+      document.querySelectorAll('[id^="tab-"]').forEach(b => b.className = 'btn btn-outline btn-sm');
+      document.getElementById('tab-' + status).className = 'btn btn-primary btn-sm';
+      const filtered = status === 'all' ? allOrders : allOrders.filter(o => o.status === status);
+      renderOrders(filtered);
+    }
+
+    function renderOrders(orders) {
+      const tbody = document.getElementById('orders-tbody');
+      const empty = document.getElementById('orders-empty');
+      if (!orders.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+      empty.style.display = 'none';
+      tbody.innerHTML = orders.map(o => `
+        <tr>
+          <td><code style="font-size:0.75rem">#${o._id.slice(-6).toUpperCase()}</code></td>
+          <td>${o.productName}</td>
+          <td>
+            <div>${o.buyerName}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">${o.buyerPhone || ''}</div>
+          </td>
+          <td>${o.quantity}</td>
+          <td>${formatCurrency(o.totalPrice)}</td>
+          <td>${formatDate(o.createdAt)}</td>
+          <td>${statusBadge(o.status)}</td>
+          <td>
+            ${o.status === 'pending' ? `
+              <button class="btn btn-success btn-sm" onclick="updateStatus('${o._id}','accepted')">✅ Accept</button>
+              <button class="btn btn-danger btn-sm" onclick="updateStatus('${o._id}','rejected')">❌ Reject</button>
+            ` : o.status === 'accepted' ? `
+              <button class="btn btn-primary btn-sm" onclick="updateStatus('${o._id}','delivered')">🚚 Delivered</button>
+            ` : '<span style="color:var(--text-muted);font-size:0.8rem">—</span>'}
+          </td>
+        </tr>`).join('');
+    }
+
+    async function updateStatus(id, status) {
+      try {
+        await api.orders.updateStatus(id, status);
+        showToast(`Order marked as ${status}`);
+        loadOrders();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>

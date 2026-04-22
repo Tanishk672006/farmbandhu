@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complaints - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">M</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Authority</div><div class="role" id="sidebar-role">municipal</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="municipal-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+      <a href="municipal-farmers.html" class="sidebar-link"><span class="icon">👨‍🌾</span> Farmers</a>
+      <a href="municipal-complaints.html" class="sidebar-link active"><span class="icon">📝</span> Complaints</a>
+      <a href="municipal-schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+      <a href="municipal-activity.html" class="sidebar-link"><span class="icon">📈</span> Activity</a>
+      <div class="sidebar-section">AI Tools</div>
+      <a href="municipal-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Monitor</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header"><h1>📝 Complaint Management</h1><p>Review and resolve user complaints</p></div>
+
+    <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap">
+      <button class="btn btn-primary btn-sm" onclick="filterComplaints('all')" id="tab-all">All</button>
+      <button class="btn btn-outline btn-sm" onclick="filterComplaints('open')" id="tab-open">🔴 Open</button>
+      <button class="btn btn-outline btn-sm" onclick="filterComplaints('resolved')" id="tab-resolved">✅ Resolved</button>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>User</th><th>Role</th><th>Category <span class="ai-badge">AI</span></th><th>Message</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="complaints-tbody"></tbody>
+          </table>
+        </div>
+        <div id="complaints-empty" class="empty-state" style="display:none">
+          <div class="empty-icon">📝</div><h3>No complaints found</h3>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('municipal')) throw new Error();
+    renderNavUser(); initSidebar();
+
+    let allComplaints = [];
+
+    async function loadComplaints() {
+      showLoading();
+      try {
+        allComplaints = await api.complaints.getAll();
+        renderComplaints(allComplaints);
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    function filterComplaints(status) {
+      document.querySelectorAll('[id^="tab-"]').forEach(b => b.className = 'btn btn-outline btn-sm');
+      document.getElementById('tab-' + status).className = 'btn btn-primary btn-sm';
+      const filtered = status === 'all' ? allComplaints : allComplaints.filter(c => c.status === status);
+      renderComplaints(filtered);
+    }
+
+    function renderComplaints(complaints) {
+      const tbody = document.getElementById('complaints-tbody');
+      const empty = document.getElementById('complaints-empty');
+      if (!complaints.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+      empty.style.display = 'none';
+      tbody.innerHTML = complaints.map(c => `
+        <tr>
+          <td><strong>${c.userName}</strong></td>
+          <td><span class="badge badge-${c.userRole}">${c.userRole}</span></td>
+          <td><span style="background:#e3f2fd;color:#1565c0;padding:2px 8px;border-radius:12px;font-size:0.75rem;font-weight:600">${c.category}</span></td>
+          <td style="max-width:250px"><span title="${c.message}">${c.message.slice(0, 60)}${c.message.length > 60 ? '...' : ''}</span></td>
+          <td>${formatDate(c.createdAt)}</td>
+          <td>${statusBadge(c.status)}</td>
+          <td>
+            ${c.status === 'open'
+              ? `<button class="btn btn-success btn-sm" onclick="resolveComplaint('${c._id}')">✅ Resolve</button>`
+              : '<span style="color:var(--text-muted);font-size:0.8rem">Resolved</span>'}
+          </td>
+        </tr>`).join('');
+    }
+
+    async function resolveComplaint(id) {
+      try {
+        await api.complaints.resolve(id);
+        showToast('Complaint resolved');
+        loadComplaints();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    loadComplaints();
+  </script>
+</body>
+</html>

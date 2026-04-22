@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">F</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Farmer</div><div class="role" id="sidebar-role">farmer</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="farmer-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+      <a href="farmer-products.html" class="sidebar-link"><span class="icon">🌿</span> My Products</a>
+      <a href="farmer-orders.html" class="sidebar-link"><span class="icon">📦</span> Orders</a>
+      <a href="farmer-earnings.html" class="sidebar-link"><span class="icon">💰</span> Earnings</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="farmer-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Features</a>
+      <a href="farmer-profile.html" class="sidebar-link active"><span class="icon">👤</span> Profile</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header"><h1>👤 My Profile</h1><p>Update your personal and farm details</p></div>
+
+    <div style="max-width:600px">
+      <div class="card">
+        <div class="card-header"><h3>Personal Information</h3></div>
+        <div class="card-body">
+          <div id="success-msg" class="alert alert-success" style="display:none">✅ Profile updated successfully!</div>
+          <form id="profile-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Full Name</label>
+                <input type="text" id="p-name" class="form-control" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Phone Number</label>
+                <input type="tel" id="p-phone" class="form-control">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" id="p-email" class="form-control" disabled style="background:#f5f5f5">
+              <div class="form-hint">Email cannot be changed</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Location / Village</label>
+              <input type="text" id="p-location" class="form-control" placeholder="e.g. Nashik, Maharashtra">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Crops You Grow</label>
+              <input type="text" id="p-crops" class="form-control" placeholder="e.g. Tomato, Wheat, Rice (comma separated)">
+              <div class="form-hint">Separate multiple crops with commas</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Payment Details (UPI/Bank)</label>
+              <input type="text" id="p-payment" class="form-control" placeholder="e.g. UPI: farmer@upi">
+            </div>
+            <button type="submit" class="btn btn-primary" id="save-btn">Save Changes</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('farmer')) throw new Error();
+    renderNavUser(); initSidebar();
+
+    async function loadProfile() {
+      showLoading();
+      try {
+        const user = await api.auth.me();
+        document.getElementById('p-name').value = user.name || '';
+        document.getElementById('p-phone').value = user.phone || '';
+        document.getElementById('p-email').value = user.email || '';
+        document.getElementById('p-location').value = user.location || '';
+        document.getElementById('p-crops').value = (user.crops || []).join(', ');
+        document.getElementById('p-payment').value = user.paymentDetails || '';
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('save-btn');
+      btn.textContent = 'Saving...'; btn.disabled = true;
+      try {
+        const cropsStr = document.getElementById('p-crops').value;
+        const crops = cropsStr ? cropsStr.split(',').map(c => c.trim()).filter(Boolean) : [];
+        const updated = await api.users.updateProfile({
+          name: document.getElementById('p-name').value,
+          phone: document.getElementById('p-phone').value,
+          location: document.getElementById('p-location').value,
+          crops,
+          paymentDetails: document.getElementById('p-payment').value
+        });
+        // Update local storage
+        const user = getUser();
+        setAuth(getToken(), { ...user, name: updated.name, location: updated.location });
+        renderNavUser();
+        document.getElementById('success-msg').style.display = 'flex';
+        setTimeout(() => document.getElementById('success-msg').style.display = 'none', 3000);
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { btn.textContent = 'Save Changes'; btn.disabled = false; }
+    });
+
+    loadProfile();
+  </script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Cart - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:12px">
+    <button class="hamburger" onclick="toggleSidebar()">☰</button>
+    <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+  </div>
+
+  <div class="navbar-user">
+    <span id="nav-user-name"></span>
+    <button class="btn-logout" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <nav class="sidebar-nav">
+    <div class="sidebar-section">Main</div>
+    <a href="buyer-dashboard.html" class="sidebar-link">🏠 Dashboard</a>
+    <a href="buyer-browse.html" class="sidebar-link">🛍️ Browse</a>
+    <a href="buyer-cart.html" class="sidebar-link active">🛒 Cart</a>
+    <a href="buyer-orders.html" class="sidebar-link">📦 Orders</a>
+
+    <div class="sidebar-section">More</div>
+    <a href="buyer-complaints.html" class="sidebar-link">📝 Complaints</a>
+  </nav>
+</aside>
+
+<!-- MAIN -->
+<main class="main-content">
+
+  <div class="page-header">
+    <h1>🛒 My Cart</h1>
+    <p>Manage your selected items</p>
+  </div>
+
+  <!-- CART ITEMS -->
+  <div class="card">
+    <div class="card-body" id="cart-items"></div>
+  </div>
+
+  <!-- TOTAL -->
+  <div class="card" style="margin-top:20px">
+    <div class="card-body">
+      <h3>Total: ₹<span id="cart-total">0</span></h3>
+
+      <textarea id="delivery-address" class="form-control"
+        placeholder="Enter delivery address..."
+        style="margin-top:10px"></textarea>
+
+      <button class="btn btn-primary"
+        style="margin-top:10px"
+        onclick="placeAllOrders()">Place Order</button>
+    </div>
+  </div>
+
+</main>
+
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+
+<script>
+requireAuth('buyer');
+renderNavUser();
+initSidebar();
+
+function renderCart() {
+  const cart = getCart();
+  const el = document.getElementById("cart-items");
+  const totalEl = document.getElementById("cart-total");
+
+  if (!cart.length) {
+    el.innerHTML = `
+      <div class="empty-state">
+        <h3>🛒 Your cart is empty</h3>
+        <p>Browse products to add items</p>
+      </div>`;
+    totalEl.innerText = 0;
+    return;
+  }
+
+  let total = 0;
+
+  el.innerHTML = cart.map(item => {
+    const subtotal = item.price * item.quantity;
+    total += subtotal;
+
+    return `
+    <div class="card" style="margin-bottom:15px">
+      <div class="card-body">
+        <div style="display:flex;justify-content:space-between">
+          <div>
+            <h3>${item.name}</h3>
+            <p>₹${item.price}</p>
+          </div>
+
+          <div>
+            <button onclick="changeQty('${item._id}',-1)">-</button>
+            <b>${item.quantity}</b>
+            <button onclick="changeQty('${item._id}',1)">+</button>
+          </div>
+        </div>
+
+        <div style="margin-top:10px">
+          <b>Total: ₹${subtotal}</b>
+          <button onclick="removeFromCart('${item._id}');renderCart()"
+            style="float:right;color:red">Remove</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+
+  totalEl.innerText = total;
+}
+
+function changeQty(id, delta) {
+  const cart = getCart();
+  const item = cart.find(i => i._id === id);
+  if (!item) return;
+
+  item.quantity = Math.max(1, item.quantity + delta);
+  saveCart(cart);
+  renderCart();
+}
+
+async function placeAllOrders() {
+  const cart = getCart();
+  const address = document.getElementById("delivery-address").value;
+
+  if (!cart.length) return alert("Cart empty");
+
+  try {
+    for (const item of cart) {
+      await api.orders.create({
+        productId: item._id,
+        quantity: item.quantity,
+        deliveryAddress: address
+      });
+    }
+
+    saveCart([]);
+    alert("Order placed ✅");
+    renderCart();
+
+  } catch {
+    alert("Error placing order");
+  }
+}
+
+renderCart();
+</script>
+
+</body>
+</html>

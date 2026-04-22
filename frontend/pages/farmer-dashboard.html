@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmer Dashboard - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">F</div>
+        <div class="sidebar-user-info">
+          <div class="name" id="sidebar-name">Farmer</div>
+          <div class="role" id="sidebar-role">farmer</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="farmer-dashboard.html" class="sidebar-link active"><span class="icon">📊</span> Dashboard</a>
+      <a href="farmer-products.html" class="sidebar-link"><span class="icon">🌿</span> My Products</a>
+      <a href="farmer-orders.html" class="sidebar-link"><span class="icon">📦</span> Orders</a>
+      <a href="farmer-earnings.html" class="sidebar-link"><span class="icon">💰</span> Earnings</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="farmer-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Features</a>
+      <a href="farmer-profile.html" class="sidebar-link"><span class="icon">👤</span> Profile</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Welcome back, <span id="farmer-name">Farmer</span>! 👋</h1>
+      <p>Here's what's happening with your farm today</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon green">🌿</div>
+        <div><div class="stat-value" id="stat-products">0</div><div class="stat-label">Active Products</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon orange">📦</div>
+        <div><div class="stat-value" id="stat-orders">0</div><div class="stat-label">Total Orders</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon blue">⏳</div>
+        <div><div class="stat-value" id="stat-pending">0</div><div class="stat-label">Pending Orders</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon teal">💰</div>
+        <div><div class="stat-value" id="stat-earnings">₹0</div><div class="stat-label">Total Earnings</div></div>
+      </div>
+    </div>
+
+    <div class="section-grid">
+      <!-- Recent Orders -->
+      <div class="card">
+        <div class="card-header">
+          <h3>📦 Recent Orders</h3>
+          <a href="farmer-orders.html" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        <div class="card-body">
+          <div id="recent-orders-list"><div class="spinner"></div></div>
+        </div>
+      </div>
+
+      <!-- Notifications -->
+      <div class="card">
+        <div class="card-header"><h3>🔔 Notifications</h3></div>
+        <div class="card-body">
+          <div id="notifications-list" class="notification-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Earnings Chart -->
+    <div class="card" style="margin-top:20px">
+      <div class="card-header"><h3>📈 Monthly Earnings</h3></div>
+      <div class="card-body">
+        <canvas id="earningsChart" height="100"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('farmer')) throw new Error('Unauthorized');
+    renderNavUser();
+    initSidebar();
+
+    const user = getUser();
+    document.getElementById('farmer-name').textContent = user.name.split(' ')[0];
+
+    async function loadDashboard() {
+      showLoading();
+      try {
+        const [products, orders, earnings] = await Promise.all([
+          api.products.getMy(),
+          api.orders.getFarmer(),
+          api.users.getEarnings()
+        ]);
+
+        document.getElementById('stat-products').textContent = products.length;
+        document.getElementById('stat-orders').textContent = orders.length;
+        document.getElementById('stat-pending').textContent = orders.filter(o => o.status === 'pending').length;
+        document.getElementById('stat-earnings').textContent = formatCurrency(earnings.total);
+
+        // Recent orders
+        const recentEl = document.getElementById('recent-orders-list');
+        const recent = orders.slice(0, 5);
+        if (!recent.length) {
+          recentEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📦</div><h3>No orders yet</h3><p>Orders will appear here</p></div>';
+        } else {
+          recentEl.innerHTML = `<div class="table-wrapper"><table>
+            <thead><tr><th>Product</th><th>Buyer</th><th>Qty</th><th>Amount</th><th>Status</th></tr></thead>
+            <tbody>${recent.map(o => `<tr>
+              <td>${o.productName}</td>
+              <td>${o.buyerName}</td>
+              <td>${o.quantity}</td>
+              <td>${formatCurrency(o.totalPrice)}</td>
+              <td>${statusBadge(o.status)}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>`;
+        }
+
+        // Notifications
+        const notifEl = document.getElementById('notifications-list');
+        const pendingOrders = orders.filter(o => o.status === 'pending');
+        if (!pendingOrders.length) {
+          notifEl.innerHTML = '<p style="color:var(--text-muted);font-size:0.875rem">No new notifications</p>';
+        } else {
+          notifEl.innerHTML = pendingOrders.slice(0, 5).map(o => `
+            <div class="notification-item unread">
+              <div class="notification-icon">🛒</div>
+              <div>
+                <div class="notification-text">New order for <strong>${o.productName}</strong> from ${o.buyerName}</div>
+                <div class="notification-time">${timeAgo(o.createdAt)}</div>
+              </div>
+            </div>`).join('');
+        }
+
+        // Chart
+        const monthly = earnings.monthly || {};
+        const labels = Object.keys(monthly);
+        const values = Object.values(monthly);
+        new Chart(document.getElementById('earningsChart'), {
+          type: 'bar',
+          data: {
+            labels: labels.length ? labels : ['No Data'],
+            datasets: [{
+              label: 'Earnings (₹)',
+              data: values.length ? values : [0],
+              backgroundColor: 'rgba(46,125,50,0.7)',
+              borderColor: '#2e7d32',
+              borderWidth: 2,
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v } } }
+          }
+        });
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    loadDashboard();
+  </script>
+  <script src="../js/farmer.js"></script>
+</body>
+</html>

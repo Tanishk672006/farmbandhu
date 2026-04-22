@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Products - FarmBandhu</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <a href="buyer-cart.html" style="color:#fff;position:relative">🛒 <span class="cart-badge" id="cart-badge" style="display:none">0</span></a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">B</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Buyer</div><div class="role" id="sidebar-role">buyer</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="buyer-dashboard.html" class="sidebar-link"><span class="icon">🏠</span> Dashboard</a>
+      <a href="buyer-browse.html" class="sidebar-link active"><span class="icon">🛍️</span> Browse Products</a>
+      <a href="buyer-cart.html" class="sidebar-link"><span class="icon">🛒</span> My Cart</a>
+      <a href="buyer-orders.html" class="sidebar-link"><span class="icon">📦</span> My Orders</a>
+      <div class="sidebar-section">More</div>
+      <a href="buyer-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header"><h1>🛍️ Browse Products</h1><p>Fresh produce directly from farmers</p></div>
+
+    <!-- Search & Filter -->
+    <div class="search-bar">
+      <div class="search-input-wrap" style="flex:2">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" class="form-control" placeholder="Search crops..." oninput="handleSearch(this.value)">
+        <div class="search-suggestions" id="suggestions" style="display:none"></div>
+      </div>
+      <select id="filter-category" class="form-control" style="width:150px" onchange="applyFilters()">
+        <option value="">All Categories</option>
+        <option>Vegetables</option><option>Fruits</option><option>Grains</option>
+        <option>Pulses</option><option>Spices</option><option>Dairy</option>
+      </select>
+      <input type="number" id="filter-min" class="form-control" placeholder="Min ₹" style="width:90px" onchange="applyFilters()">
+      <input type="number" id="filter-max" class="form-control" placeholder="Max ₹" style="width:90px" onchange="applyFilters()">
+      <input type="text" id="filter-location" class="form-control" placeholder="Location" style="width:130px" onchange="applyFilters()">
+      <button class="btn btn-outline btn-sm" onclick="clearFilters()">Clear</button>
+    </div>
+
+    <!-- AI Tools Row -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+      <!-- Price Comparison AI -->
+      <div class="ai-card">
+        <div class="ai-card-header">
+          <span>💰</span><h4>Price Comparison</h4><span class="ai-badge">AI</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="text" id="compare-crop" class="form-control" placeholder="Enter crop name..." style="flex:1;min-width:140px">
+          <button class="btn btn-primary btn-sm" onclick="comparePrice()">Compare</button>
+        </div>
+        <div id="compare-result" style="margin-top:12px;display:none"></div>
+      </div>
+      <!-- Price Fairness AI -->
+      <div class="ai-card">
+        <div class="ai-card-header">
+          <span>🔍</span><h4>Price Fairness Check</h4><span class="ai-badge">AI</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="text" id="fairness-crop" class="form-control" placeholder="Crop name" style="flex:1;min-width:100px">
+          <input type="number" id="fairness-price" class="form-control" placeholder="₹ Price" style="width:90px">
+          <button class="btn btn-primary btn-sm" onclick="checkFairness()">Check</button>
+        </div>
+        <div id="fairness-result" style="margin-top:10px;font-size:0.875rem"></div>
+      </div>
+    </div>
+
+    <div id="products-grid" class="products-grid"></div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('buyer')) throw new Error();
+    renderNavUser(); initSidebar(); updateCartBadge();
+
+    let allProducts = [];
+    let searchTimeout;
+
+    async function loadProducts(params = {}) {
+      showLoading();
+      try {
+        allProducts = await api.products.getAll(params);
+        renderProducts(allProducts);
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    function renderProducts(products) {
+      const grid = document.getElementById('products-grid');
+      if (!products.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-icon">🌿</div><h3>No products found</h3><p>Try adjusting your filters</p>
+        </div>`;
+        return;
+      }
+      grid.innerHTML = products.map(p => `
+        <div class="product-card">
+          ${productImg(p.image, p.name)}
+          <div class="product-card-body">
+            <div class="product-card-name">${p.name}</div>
+            <div class="product-card-farmer">👨‍🌾 ${p.farmerName} • 📍 ${p.farmerLocation || 'N/A'}</div>
+            <div class="product-card-price">${formatCurrency(p.price)} <span>/ ${p.unit}</span></div>
+            <div class="product-card-meta">
+              <span class="product-card-qty">Stock: ${p.quantity} ${p.unit}</span>
+              <span class="stars">${starsHtml(p.reviews?.reduce((s, r) => s + r.rating, 0) / (p.reviews?.length || 1))}</span>
+            </div>
+            <div class="product-card-actions">
+              <button class="btn btn-primary btn-sm" onclick='addToCart(${JSON.stringify(p).replace(/'/g, "&#39;")}, 1)'>🛒 Add</button>
+              <a href="buyer-product.html?id=${p._id}" class="btn btn-outline btn-sm">Details</a>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    function handleSearch(val) {
+      clearTimeout(searchTimeout);
+      const suggestEl = document.getElementById('suggestions');
+      if (val.length < 2) { suggestEl.style.display = 'none'; return; }
+      // Auto-suggestions from loaded products
+      const matches = allProducts.filter(p => p.name.toLowerCase().includes(val.toLowerCase())).slice(0, 6);
+      if (!matches.length) { suggestEl.style.display = 'none'; return; }
+      suggestEl.style.display = 'block';
+      suggestEl.innerHTML = matches.map(p => `
+        <div class="search-suggestion-item" onclick="selectSuggestion('${p.name}')">
+          🌿 ${p.name} <span style="color:var(--text-muted);font-size:0.8rem">— ${formatCurrency(p.price)}/${p.unit}</span>
+        </div>`).join('');
+      searchTimeout = setTimeout(() => applyFilters(), 500);
+    }
+
+    function selectSuggestion(name) {
+      document.getElementById('search-input').value = name;
+      document.getElementById('suggestions').style.display = 'none';
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const params = {};
+      const search = document.getElementById('search-input').value.trim();
+      const category = document.getElementById('filter-category').value;
+      const minPrice = document.getElementById('filter-min').value;
+      const maxPrice = document.getElementById('filter-max').value;
+      const location = document.getElementById('filter-location').value.trim();
+      if (search) params.search = search;
+      if (category) params.category = category;
+      if (minPrice) params.minPrice = minPrice;
+      if (maxPrice) params.maxPrice = maxPrice;
+      if (location) params.location = location;
+      loadProducts(params);
+    }
+
+    function clearFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-category').value = '';
+      document.getElementById('filter-min').value = '';
+      document.getElementById('filter-max').value = '';
+      document.getElementById('filter-location').value = '';
+      loadProducts();
+    }
+
+    async function comparePrice() {
+      const crop = document.getElementById('compare-crop').value.trim();
+      if (!crop) return showToast('Enter a crop name', 'warning');
+      try {
+        const products = await api.ai.priceComparison(crop);
+        const el = document.getElementById('compare-result');
+        el.style.display = 'block';
+        if (!products.length) { el.innerHTML = '<p style="color:var(--text-muted)">No listings found for this crop</p>'; return; }
+        el.innerHTML = `<div class="table-wrapper"><table>
+          <thead><tr><th>Farmer</th><th>Location</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+          <tbody>${products.map((p, i) => `<tr>
+            <td>${p.farmerName} ${i === 0 ? '<span class="badge badge-accepted">Lowest</span>' : ''}</td>
+            <td>${p.farmerLocation || 'N/A'}</td>
+            <td style="font-weight:700;color:${i === 0 ? 'var(--primary)' : 'inherit'}">${formatCurrency(p.price)}/${p.unit}</td>
+            <td>${p.quantity} ${p.unit}</td>
+            <td><button class="btn btn-primary btn-sm" onclick='addToCart(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Add</button></td>
+          </tr>`).join('')}</tbody>
+        </table></div>`;
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function checkFairness() {
+      const crop = document.getElementById('fairness-crop').value.trim();
+      const price = document.getElementById('fairness-price').value;
+      if (!crop || !price) return showToast('Enter crop name and price', 'warning');
+      try {
+        const data = await api.ai.priceFairness(crop, price);
+        const colors = { good: '#e8f5e9', fair: '#e3f2fd', high: '#fff3e0', unknown: '#f5f5f5' };
+        document.getElementById('fairness-result').innerHTML = `<div style="background:${colors[data.verdict]||'#f5f5f5'};padding:10px;border-radius:8px">${data.message}</div>`;
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    // Close suggestions on outside click
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-input-wrap')) document.getElementById('suggestions').style.display = 'none';
+    });
+
+    loadProducts();
+  </script>
+</body>
+</html>

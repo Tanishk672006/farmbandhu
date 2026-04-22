@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FarmBandhu - Connecting Farmers & Buyers</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { margin: 0; }
+    .landing-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 40px; height: 68px;
+      background: rgba(27,94,32,0.95); backdrop-filter: blur(10px);
+    }
+    .landing-nav .brand { color: #fff; font-size: 1.5rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+    .landing-nav .nav-links { display: flex; gap: 8px; align-items: center; }
+    .landing-nav .nav-links a { color: rgba(255,255,255,0.85); padding: 8px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; transition: all 0.2s; }
+    .landing-nav .nav-links a:hover { background: rgba(255,255,255,0.15); color: #fff; }
+    .btn-nav-login { background: rgba(255,255,255,0.15) !important; }
+    .btn-nav-signup { background: var(--secondary) !important; color: #fff !important; }
+
+    .hero {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 40%, #388e3c 70%, #43a047 100%);
+      display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 100px 20px 60px;
+      position: relative; overflow: hidden;
+    }
+    .hero::before {
+      content: ''; position: absolute; inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    }
+    .hero-content { position: relative; max-width: 700px; }
+    .hero-badge { display: inline-block; background: rgba(255,255,255,0.2); color: #fff; padding: 6px 16px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; margin-bottom: 20px; }
+    .hero h1 { font-size: clamp(2.2rem, 5vw, 3.5rem); font-weight: 800; color: #fff; line-height: 1.2; margin-bottom: 20px; }
+    .hero h1 span { color: #ffcc02; }
+    .hero p { font-size: 1.1rem; color: rgba(255,255,255,0.85); margin-bottom: 36px; max-width: 500px; margin-left: auto; margin-right: auto; }
+    .hero-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .hero-btns a { padding: 14px 28px; border-radius: 10px; font-size: 1rem; font-weight: 700; transition: all 0.2s; }
+    .btn-hero-primary { background: #fff; color: var(--primary-dark); }
+    .btn-hero-primary:hover { background: #f0f0f0; transform: translateY(-2px); }
+    .btn-hero-secondary { background: var(--secondary); color: #fff; }
+    .btn-hero-secondary:hover { background: #e65100; transform: translateY(-2px); }
+    .hero-stats { display: flex; gap: 40px; justify-content: center; margin-top: 50px; flex-wrap: wrap; }
+    .hero-stat { color: #fff; text-align: center; }
+    .hero-stat .num { font-size: 2rem; font-weight: 800; }
+    .hero-stat .lbl { font-size: 0.85rem; opacity: 0.8; }
+
+    .features { padding: 80px 40px; background: #fff; }
+    .features h2 { text-align: center; font-size: 2rem; font-weight: 800; margin-bottom: 12px; }
+    .features .subtitle { text-align: center; color: var(--text-muted); margin-bottom: 50px; }
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; max-width: 1100px; margin: 0 auto; }
+    .feature-card { padding: 28px; border-radius: 16px; border: 1px solid var(--border); transition: all 0.2s; }
+    .feature-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-4px); }
+    .feature-icon { font-size: 2.5rem; margin-bottom: 16px; }
+    .feature-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { font-size: 0.875rem; color: var(--text-muted); line-height: 1.7; }
+
+    .roles { padding: 80px 40px; background: var(--bg); }
+    .roles h2 { text-align: center; font-size: 2rem; font-weight: 800; margin-bottom: 12px; }
+    .roles .subtitle { text-align: center; color: var(--text-muted); margin-bottom: 50px; }
+    .roles-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; max-width: 900px; margin: 0 auto; }
+    .role-card { background: #fff; border-radius: 16px; padding: 32px; text-align: center; box-shadow: var(--shadow); transition: all 0.2s; }
+    .role-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+    .role-icon { font-size: 3rem; margin-bottom: 16px; }
+    .role-card h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 10px; }
+    .role-card p { font-size: 0.875rem; color: var(--text-muted); margin-bottom: 20px; }
+    .role-card a { display: inline-block; padding: 10px 24px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; transition: all 0.2s; }
+    .role-farmer a { background: #e8f5e9; color: var(--primary); }
+    .role-buyer a { background: #e3f2fd; color: #1565c0; }
+    .role-municipal a { background: #f3e5f5; color: #6a1b9a; }
+
+    footer { background: var(--primary-dark); color: rgba(255,255,255,0.8); text-align: center; padding: 24px; font-size: 0.875rem; }
+    footer span { color: #fff; font-weight: 600; }
+
+    @media (max-width: 768px) {
+      .landing-nav { padding: 0 20px; }
+      .features, .roles { padding: 60px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="landing-nav">
+    <div class="brand">
+  <img src="assets/logo.png" style="height:40px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="login.html" class="btn-nav-login">Login</a>
+      <a href="signup.html" class="btn-nav-signup">Sign Up</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-badge">🚀 AI-Powered Agricultural Platform</div>
+      <h1>Connecting <span>Farmers</span> Directly with Buyers</h1>
+      <p>Eliminate middlemen, ensure fair pricing, and empower farmers with smart technology and direct market access.</p>
+      <div class="hero-btns">
+        <a href="signup.html" class="btn-hero-primary">Get Started Free</a>
+        <a href="login.html" class="btn-hero-secondary">Login to Dashboard</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="num">500+</div><div class="lbl">Farmers</div></div>
+        <div class="hero-stat"><div class="num">2000+</div><div class="lbl">Buyers</div></div>
+        <div class="hero-stat"><div class="num">₹50L+</div><div class="lbl">Transactions</div></div>
+        <div class="hero-stat"><div class="num">30%</div><div class="lbl">Better Prices</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <h2>Why Choose FarmBandhu?</h2>
+    <p class="subtitle">Everything you need to modernize agricultural trade</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🤝</div>
+        <h3>Direct Trade</h3>
+        <p>Connect farmers directly with buyers, cutting out middlemen and ensuring both parties get fair deals.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🤖</div>
+        <h3>AI-Powered Insights</h3>
+        <p>Smart price predictions, demand analysis, crop suggestions, and fraud detection powered by AI.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>Real-time Analytics</h3>
+        <p>Track earnings, monitor orders, and analyze market trends with intuitive dashboards.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔒</div>
+        <h3>Secure & Trusted</h3>
+        <p>JWT-based authentication, role-based access control, and municipal oversight for a safe platform.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📱</div>
+        <h3>Mobile Friendly</h3>
+        <p>Fully responsive design that works seamlessly on any device — phone, tablet, or desktop.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🏛️</div>
+        <h3>Government Schemes</h3>
+        <p>Stay updated with the latest government agricultural schemes and subsidies through the platform.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="roles">
+    <h2>Choose Your Role</h2>
+    <p class="subtitle">Tailored dashboards for every stakeholder</p>
+    <div class="roles-grid">
+      <div class="role-card role-farmer">
+        <div class="role-icon">👨‍🌾</div>
+        <h3>Farmer</h3>
+        <p>List your crops, manage orders, track earnings, and get AI-powered price suggestions.</p>
+        <a href="signup.html?role=farmer">Join as Farmer</a>
+      </div>
+      <div class="role-card role-buyer">
+        <div class="role-icon">🛒</div>
+        <h3>Buyer</h3>
+        <p>Browse fresh produce, compare prices, place orders, and track deliveries in real-time.</p>
+        <a href="signup.html?role=buyer">Join as Buyer</a>
+      </div>
+      <div class="role-card role-municipal">
+        <div class="role-icon">🏛️</div>
+        <h3>Municipal Authority</h3>
+        <p>Monitor activity, manage complaints, publish government schemes, and detect fraud.</p>
+        <a href="signup.html?role=municipal">Join as Authority</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>© 2024 <span>FarmAssist</span> — Empowering Farmers, Connecting Communities</p>
+  </footer>
+</body>
+</html>

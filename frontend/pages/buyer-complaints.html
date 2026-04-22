@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complaints - FarmBandhu</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .ai-assist-box { background:linear-gradient(135deg,#e8f5e9,#f1f8e9); border:1.5px solid #c8e6c9; border-radius:var(--radius); padding:16px; margin-bottom:20px; }
+    .ai-assist-box h4 { display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:0.95rem; }
+    .category-badge { display:inline-block; padding:4px 12px; border-radius:12px; font-size:0.8rem; font-weight:600; background:var(--primary); color:#fff; margin-top:8px; }
+    .suggestion-tip { background:#fff3e0; border-left:3px solid var(--warning); padding:8px 12px; border-radius:var(--radius-sm); font-size:0.8rem; margin-top:6px; }
+    .chat-box { height:260px; overflow-y:auto; border:1.5px solid var(--border); border-radius:var(--radius-sm); padding:14px; background:#fafafa; margin-bottom:10px; }
+    .chat-msg { margin-bottom:10px; }
+    .chat-msg.user { text-align:right; }
+    .chat-bubble { display:inline-block; padding:9px 13px; border-radius:12px; font-size:0.875rem; max-width:80%; white-space:pre-line; line-height:1.5; }
+    .chat-msg.user .chat-bubble { background:var(--primary); color:#fff; border-bottom-right-radius:4px; }
+    .chat-msg.bot .chat-bubble { background:#fff; border:1px solid var(--border); color:var(--text); border-bottom-left-radius:4px; }
+    .chat-input-row { display:flex; gap:8px; }
+  </style>
+</head>
+<body>
+<div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:12px">
+    <button class="hamburger" id="hamburger">☰</button>
+    <div class="navbar-brand"><img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">FarmBandhu</div>
+  </div>
+  <div class="navbar-user">
+    <span class="user-name" id="nav-user-name"></span>
+    <button class="btn-logout" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">B</div>
+      <div class="sidebar-user-info">
+        <div class="name" id="sidebar-name">Buyer</div>
+        <div class="role" id="sidebar-role">buyer</div>
+      </div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section">Main</div>
+    <a href="buyer-dashboard.html" class="sidebar-link">🏠 Dashboard</a>
+    <a href="buyer-browse.html" class="sidebar-link">🛍️ Browse Products</a>
+    <a href="buyer-cart.html" class="sidebar-link">🛒 My Cart</a>
+    <a href="buyer-orders.html" class="sidebar-link">📦 My Orders</a>
+    <div class="sidebar-section">More</div>
+    <a href="buyer-complaints.html" class="sidebar-link active">📝 Complaints</a>
+    <a href="schemes.html" class="sidebar-link">🏛️ Gov Schemes</a>
+  </nav>
+</aside>
+
+<main class="main-content">
+  <div class="page-header">
+    <h1>📝 Complaints</h1>
+    <p>Raise issues or track your complaints</p>
+  </div>
+
+  <div class="section-grid">
+    <!-- LEFT: Submit Complaint -->
+    <div>
+      <!-- AI Smart Assistant -->
+      <div class="ai-assist-box">
+        <h4>🤖 <span>AI Complaint Assistant</span> <span class="ai-badge">AI</span></h4>
+        <div class="chat-box" id="chat-box">
+          <div class="chat-msg bot">
+            <div class="chat-bubble">👋 Hi! I can help you with orders, complaints, refunds, and product issues. What do you need help with?</div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <input id="chat-input" class="form-control" placeholder="Ask about orders, refunds, complaints..." onkeydown="if(event.key==='Enter') sendChat()">
+          <button class="btn btn-primary btn-sm" onclick="sendChat()">Send</button>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-outline" onclick="quickChat('How do I track my order?')">Track Order</button>
+          <button class="btn btn-sm btn-outline" onclick="quickChat('How to get a refund?')">Refund</button>
+          <button class="btn btn-sm btn-outline" onclick="quickChat('Product quality issue')">Quality Issue</button>
+        </div>
+      </div>
+
+      <!-- Submit Form -->
+      <div class="card">
+        <div class="card-header"><h3>Submit New Complaint</h3></div>
+        <div class="card-body">
+          <div class="form-group">
+            <label class="form-label">Describe your issue</label>
+            <textarea id="complaint-msg" class="form-control" rows="4" placeholder="Describe your issue in detail. Include location, date, and what happened..." oninput="analyzeComplaint(this.value)"></textarea>
+          </div>
+          <!-- AI Category Preview -->
+          <div id="ai-category-preview" style="display:none;margin-bottom:12px">
+            <span style="font-size:0.8rem;color:var(--text-muted)">AI Category: </span>
+            <span id="ai-category-badge" class="category-badge"></span>
+            <div id="ai-suggestions"></div>
+          </div>
+          <button class="btn btn-primary btn-full" onclick="submitComplaint()">Submit Complaint</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: My Complaints -->
+    <div class="card">
+      <div class="card-header">
+        <h3>My Complaints</h3>
+        <button class="btn btn-sm btn-outline" onclick="loadComplaints()">Refresh</button>
+      </div>
+      <div class="card-body" id="complaints-list">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+<script>
+try { requireAuth('buyer'); renderNavUser(); initSidebar(); } catch(e) {}
+hideLoading();
+loadComplaints();
+
+// AI Chat
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const query = input.value.trim();
+  if (!query) return;
+  appendChat(query, 'user');
+  input.value = '';
+  try {
+    const data = await api.ai.complaintAssistant(query);
+    appendChat(data.response, 'bot');
+  } catch { appendChat('Sorry, I could not process your query. Please try again.', 'bot'); }
+}
+
+function quickChat(msg) { document.getElementById('chat-input').value = msg; sendChat(); }
+
+function appendChat(msg, role) {
+  const box = document.getElementById('chat-box');
+  box.innerHTML += `<div class="chat-msg ${role}"><div class="chat-bubble">${msg}</div></div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+// AI Category Preview (debounced)
+let catTimer;
+function analyzeComplaint(text) {
+  clearTimeout(catTimer);
+  if (text.length < 10) { document.getElementById('ai-category-preview').style.display = 'none'; return; }
+  catTimer = setTimeout(async () => {
+    try {
+      const data = await api.ai.categorizeComplaint(text);
+      document.getElementById('ai-category-preview').style.display = 'block';
+      document.getElementById('ai-category-badge').textContent = data.category;
+      const sugEl = document.getElementById('ai-suggestions');
+      sugEl.innerHTML = data.suggestions.map(s => `<div class="suggestion-tip">💡 ${s}</div>`).join('');
+    } catch {}
+  }, 600);
+}
+
+// Load Complaints
+async function loadComplaints() {
+  const el = document.getElementById('complaints-list');
+  el.innerHTML = '<div class="spinner"></div>';
+  try {
+    const data = await api.complaints.getMy();
+    if (!data.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div><h3>No complaints yet</h3><p>Submit a complaint above</p></div>'; return; }
+    el.innerHTML = data.map(c => `
+      <div style="padding:14px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="flex:1">
+            <div style="font-size:0.875rem;margin-bottom:6px">${c.message}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <span class="badge badge-${c.status}">${c.status}</span>
+              <span style="font-size:0.75rem;color:var(--text-muted)">${c.category}</span>
+              <span style="font-size:0.75rem;color:var(--text-muted)">${timeAgo(c.createdAt)}</span>
+            </div>
+          </div>
+        </div>
+      </div>`).join('');
+  } catch { el.innerHTML = '<div class="alert alert-error">Error loading complaints</div>'; }
+}
+
+// Submit Complaint
+async function submitComplaint() {
+  const msg = document.getElementById('complaint-msg').value.trim();
+  if (!msg) { showToast('Please describe your issue', 'error'); return; }
+  try {
+    await api.complaints.create({ message: msg });
+    showToast('Complaint submitted successfully!', 'success');
+    document.getElementById('complaint-msg').value = '';
+    document.getElementById('ai-category-preview').style.display = 'none';
+    loadComplaints();
+  } catch (err) { showToast(err.message, 'error'); }
+}
+</script>
+</body>
+</html>

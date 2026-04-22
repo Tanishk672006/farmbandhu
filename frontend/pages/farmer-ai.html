@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Features - FarmBandhu</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .ai-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; }
+    .ai-tab { padding:9px 18px; border-radius:20px; border:2px solid var(--border); background:#fff; font-size:0.875rem; font-weight:600; cursor:pointer; transition:all 0.2s; }
+    .ai-tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .ai-panel { display:none; }
+    .ai-panel.active { display:block; }
+    .chat-box { height:320px; overflow-y:auto; border:1.5px solid var(--border); border-radius:var(--radius-sm); padding:16px; background:#fafafa; margin-bottom:12px; }
+    .chat-msg { margin-bottom:12px; }
+    .chat-msg.user { text-align:right; }
+    .chat-bubble { display:inline-block; padding:10px 14px; border-radius:12px; font-size:0.875rem; max-width:80%; white-space:pre-line; line-height:1.5; }
+    .chat-msg.user .chat-bubble { background:var(--primary); color:#fff; border-bottom-right-radius:4px; }
+    .chat-msg.bot .chat-bubble { background:#fff; border:1px solid var(--border); color:var(--text); border-bottom-left-radius:4px; }
+    .chat-input-row { display:flex; gap:8px; }
+    .result-card { background:#e8f5e9; border-radius:var(--radius-sm); padding:16px; margin-top:12px; border-left:4px solid var(--primary); }
+    .result-card.warning { background:#fff3e0; border-left-color:var(--warning); }
+    .result-card.error { background:#ffebee; border-left-color:var(--danger); }
+    .crop-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-top:12px; }
+    .crop-item { background:#fff; border:1.5px solid var(--border); border-radius:var(--radius-sm); padding:14px; }
+    .crop-item h4 { color:var(--primary); margin-bottom:4px; }
+    .crop-item p { font-size:0.8rem; color:var(--text-muted); }
+    .weather-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; margin-top:12px; }
+    .weather-tip { background:#fff; border:1.5px solid var(--border); border-radius:var(--radius-sm); padding:12px; font-size:0.875rem; }
+  </style>
+</head>
+<body>
+<div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:12px">
+    <button class="hamburger" id="hamburger">☰</button>
+    <div class="navbar-brand"><img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">FarmBandhu</div>
+  </div>
+  <div class="navbar-user">
+    <span class="user-name" id="nav-user-name"></span>
+    <button class="btn-logout" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">F</div>
+      <div class="sidebar-user-info">
+        <div class="name" id="sidebar-name">Farmer</div>
+        <div class="role" id="sidebar-role">farmer</div>
+      </div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section">Main</div>
+    <a href="farmer-dashboard.html" class="sidebar-link">📊 Dashboard</a>
+    <a href="farmer-products.html" class="sidebar-link">🌿 My Products</a>
+    <a href="farmer-orders.html" class="sidebar-link">📦 Orders</a>
+    <a href="farmer-earnings.html" class="sidebar-link">💰 Earnings</a>
+    <div class="sidebar-section">Tools</div>
+    <a href="farmer-ai.html" class="sidebar-link active">🤖 AI Features</a>
+    <a href="farmer-profile.html" class="sidebar-link">👤 Profile</a>
+    <a href="schemes.html" class="sidebar-link">🏛️ Gov Schemes</a>
+  </nav>
+</aside>
+
+<main class="main-content">
+  <div class="page-header">
+    <h1>🤖 AI Farming Assistant</h1>
+    <p>Smart tools to help you grow better and earn more</p>
+  </div>
+
+  <!-- TABS -->
+  <div class="ai-tabs">
+    <button class="ai-tab active" onclick="switchTab('disease')">🌿 Disease Detection</button>
+    <button class="ai-tab" onclick="switchTab('chat')">💬 Farming Chat</button>
+    <button class="ai-tab" onclick="switchTab('crops')">🌾 Crop Recommendation</button>
+    <button class="ai-tab" onclick="switchTab('weather')">🌤️ Weather Advice</button>
+    <button class="ai-tab" onclick="switchTab('price')">💰 Price Prediction</button>
+    <button class="ai-tab" onclick="switchTab('demand')">📈 Demand Analysis</button>
+  </div>
+
+  <!-- DISEASE DETECTION -->
+  <div class="ai-panel active" id="panel-disease">
+    <div class="card">
+      <div class="card-header"><h3>🌿 Crop Disease Detection</h3></div>
+      <div class="card-body">
+        <p style="color:var(--text-muted);margin-bottom:16px">Describe your crop issue (e.g. "leaves turning yellow", "brown spots on leaves", "plant wilting")</p>
+        <div class="form-group">
+          <label class="form-label">Crop Description</label>
+          <textarea id="disease-input" class="form-control" rows="3" placeholder="e.g. My tomato plant leaves are turning yellow with brown spots at the edges..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="detectDisease()">🔍 Analyze Crop</button>
+        <div id="disease-result" style="margin-top:16px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FARMING CHAT -->
+  <div class="ai-panel" id="panel-chat">
+    <div class="card">
+      <div class="card-header"><h3>💬 Smart Farming Assistant</h3></div>
+      <div class="card-body">
+        <div class="chat-box" id="chat-box">
+          <div class="chat-msg bot">
+            <div class="chat-bubble">👋 Hello! I'm your farming assistant. Ask me about fertilizers, irrigation, pests, soil health, or harvesting tips!</div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <input id="chat-input" class="form-control" placeholder="Ask about fertilizer, irrigation, pests..." onkeydown="if(event.key==='Enter') sendChat()">
+          <button class="btn btn-primary" onclick="sendChat()">Send</button>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-outline" onclick="quickChat('How much fertilizer should I use?')">Fertilizer</button>
+          <button class="btn btn-sm btn-outline" onclick="quickChat('When should I irrigate my crops?')">Irrigation</button>
+          <button class="btn btn-sm btn-outline" onclick="quickChat('How to control pests naturally?')">Pest Control</button>
+          <button class="btn btn-sm btn-outline" onclick="quickChat('How to improve soil health?')">Soil Health</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CROP RECOMMENDATION -->
+  <div class="ai-panel" id="panel-crops">
+    <div class="card">
+      <div class="card-header"><h3>🌾 Crop Recommendation</h3></div>
+      <div class="card-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Season</label>
+            <select id="crop-season" class="form-control">
+              <option value="summer">Summer</option>
+              <option value="monsoon">Monsoon</option>
+              <option value="winter">Winter</option>
+              <option value="spring">Spring</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Soil Type (optional)</label>
+            <select id="crop-soil" class="form-control">
+              <option value="">Select soil type</option>
+              <option value="clay">Clay Soil</option>
+              <option value="sandy">Sandy Soil</option>
+              <option value="loamy">Loamy Soil</option>
+              <option value="black">Black Soil</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Location (optional)</label>
+          <input id="crop-location" class="form-control" placeholder="e.g. Maharashtra, Punjab">
+        </div>
+        <button class="btn btn-primary" onclick="getCropSuggestion()">🌱 Get Recommendations</button>
+        <div id="crop-result" style="margin-top:16px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WEATHER ADVICE -->
+  <div class="ai-panel" id="panel-weather">
+    <div class="card">
+      <div class="card-header"><h3>🌤️ Weather-Based Farming Advice</h3></div>
+      <div class="card-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Weather Condition</label>
+            <select id="weather-condition" class="form-control">
+              <option value="sunny">☀️ Sunny / Hot</option>
+              <option value="cloudy">⛅ Cloudy / Overcast</option>
+              <option value="rainy">🌧️ Rainy / Storm</option>
+              <option value="cold">❄️ Cold / Winter</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Temperature (°C)</label>
+            <input id="weather-temp" type="number" class="form-control" placeholder="e.g. 32" value="28">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Humidity (%)</label>
+          <input id="weather-humidity" type="number" class="form-control" placeholder="e.g. 65" value="60">
+        </div>
+        <button class="btn btn-primary" onclick="getWeatherAdvice()">🌤️ Get Advice</button>
+        <div id="weather-result" style="margin-top:16px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRICE PREDICTION -->
+  <div class="ai-panel" id="panel-price">
+    <div class="card">
+      <div class="card-header"><h3>💰 Price Prediction</h3></div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="form-label">Crop Name</label>
+          <input id="price-crop" class="form-control" placeholder="e.g. Tomato, Wheat, Rice">
+        </div>
+        <button class="btn btn-primary" onclick="predictPrice()">💰 Predict Price</button>
+        <div id="price-result" style="margin-top:16px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEMAND ANALYSIS -->
+  <div class="ai-panel" id="panel-demand">
+    <div class="card">
+      <div class="card-header">
+        <h3>📈 Market Demand Analysis</h3>
+        <button class="btn btn-sm btn-primary" onclick="loadDemand()">Refresh</button>
+      </div>
+      <div class="card-body">
+        <p style="color:var(--text-muted);margin-bottom:16px">Top selling crops based on order data</p>
+        <div id="demand-list"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/api.js"></script>
+<script src="../js/utils.js"></script>
+<script>
+try { requireAuth('farmer'); renderNavUser(); initSidebar(); } catch(e) {}
+hideLoading();
+
+function switchTab(tab) {
+  document.querySelectorAll('.ai-tab').forEach((t,i) => t.classList.remove('active'));
+  document.querySelectorAll('.ai-panel').forEach(p => p.classList.remove('active'));
+  const tabs = ['disease','chat','crops','weather','price','demand'];
+  document.querySelectorAll('.ai-tab')[tabs.indexOf(tab)].classList.add('active');
+  document.getElementById('panel-' + tab).classList.add('active');
+  if (tab === 'demand') loadDemand();
+}
+
+// Disease Detection
+async function detectDisease() {
+  const desc = document.getElementById('disease-input').value.trim();
+  if (!desc) { showToast('Please describe the crop issue', 'error'); return; }
+  const el = document.getElementById('disease-result');
+  el.innerHTML = '<div class="spinner"></div>';
+  try {
+    const data = await api.ai.diseaseDetection(desc);
+    const cls = data.healthy ? 'result-card' : 'result-card warning';
+    el.innerHTML = `<div class="${cls}">
+      <div style="font-size:1.5rem;margin-bottom:8px">${data.healthy ? '✅' : '⚠️'}</div>
+      <strong>${data.disease}</strong>
+      <p style="margin-top:8px;font-size:0.875rem;line-height:1.6">${data.treatment}</p>
+    </div>`;
+  } catch { el.innerHTML = '<div class="result-card error">❌ Error analyzing crop. Please try again.</div>'; }
+}
+
+// Farming Chat
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const query = input.value.trim();
+  if (!query) return;
+  appendChat(query, 'user');
+  input.value = '';
+  try {
+    const data = await api.ai.farmingChat(query);
+    appendChat(data.response, 'bot');
+  } catch { appendChat('Sorry, I could not process your query. Please try again.', 'bot'); }
+}
+
+function quickChat(msg) {
+  document.getElementById('chat-input').value = msg;
+  sendChat();
+}
+
+function appendChat(msg, role) {
+  const box = document.getElementById('chat-box');
+  box.innerHTML += `<div class="chat-msg ${role}"><div class="chat-bubble">${msg}</div></div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+// Crop Suggestion
+async function getCropSuggestion() {
+  const season = document.getElementById('crop-season').value;
+  const soil = document.getElementById('crop-soil').value;
+  const location = document.getElementById('crop-location').value;
+  const el = document.getElementById('crop-result');
+  el.innerHTML = '<div class="spinner"></div>';
+  try {
+    const data = await api.ai.cropSuggestion(season, soil, location);
+    el.innerHTML = `<p style="color:var(--text-muted);margin-bottom:12px">Recommended crops for <strong>${season}</strong> season:</p>
+    <div class="crop-grid">${data.crops.map(c => `
+      <div class="crop-item">
+        <h4>🌱 ${c.crop}</h4>
+        <p>${c.reason}</p>
+      </div>`).join('')}</div>`;
+  } catch { el.innerHTML = '<div class="result-card error">❌ Error fetching recommendations.</div>'; }
+}
+
+// Weather Advice
+async function getWeatherAdvice() {
+  const condition = document.getElementById('weather-condition').value;
+  const temp = document.getElementById('weather-temp').value;
+  const humidity = document.getElementById('weather-humidity').value;
+  const el = document.getElementById('weather-result');
+  el.innerHTML = '<div class="spinner"></div>';
+  try {
+    const data = await api.ai.weatherSuggestions(condition, temp, humidity);
+    el.innerHTML = `<div class="weather-grid">${data.suggestions.map(s => `<div class="weather-tip">${s}</div>`).join('')}</div>`;
+  } catch { el.innerHTML = '<div class="result-card error">❌ Error fetching weather advice.</div>'; }
+}
+
+// Price Prediction
+async function predictPrice() {
+  const crop = document.getElementById('price-crop').value.trim();
+  if (!crop) { showToast('Enter crop name', 'error'); return; }
+  const el = document.getElementById('price-result');
+  el.innerHTML = '<div class="spinner"></div>';
+  try {
+    const data = await api.ai.predictPrice(crop);
+    if (!data.suggestedPrice) { el.innerHTML = '<div class="result-card warning">⚠️ No price data available for this crop yet.</div>'; return; }
+    el.innerHTML = `<div class="result-card">
+      <div style="font-size:2rem;font-weight:700;color:var(--primary)">₹${data.suggestedPrice}/kg</div>
+      <p style="margin-top:8px;color:var(--text-muted)">Range: ₹${data.min} – ₹${data.max} | Based on ${data.sampleSize} listings</p>
+    </div>`;
+  } catch { el.innerHTML = '<div class="result-card error">❌ Error fetching price data.</div>'; }
+}
+
+// Demand Analysis
+async function loadDemand() {
+  const el = document.getElementById('demand-list');
+  el.innerHTML = '<div class="spinner"></div>';
+  try {
+    const data = await api.ai.demand();
+    if (!data.length) { el.innerHTML = '<div style="color:var(--text-muted)">No demand data available yet.</div>'; return; }
+    el.innerHTML = data.map((item, i) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:#fff;border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="font-size:1.2rem;font-weight:700;color:var(--primary);width:24px">${i+1}</span>
+          <div>
+            <div style="font-weight:600">${item.name}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">${item.category}</div>
+          </div>
+        </div>
+        <span style="background:#e8f5e9;color:var(--primary);padding:4px 10px;border-radius:12px;font-size:0.8rem;font-weight:600">${item.orderCount} orders</span>
+      </div>`).join('');
+  } catch { el.innerHTML = '<div class="result-card error">❌ Error loading demand data.</div>'; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Earnings - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+     <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">F</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Farmer</div><div class="role" id="sidebar-role">farmer</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="farmer-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+      <a href="farmer-products.html" class="sidebar-link"><span class="icon">🌿</span> My Products</a>
+      <a href="farmer-orders.html" class="sidebar-link"><span class="icon">📦</span> Orders</a>
+      <a href="farmer-earnings.html" class="sidebar-link active"><span class="icon">💰</span> Earnings</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="farmer-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Features</a>
+      <a href="farmer-profile.html" class="sidebar-link"><span class="icon">👤</span> Profile</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header"><h1>💰 Earnings Dashboard</h1><p>Track your income and financial performance</p></div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon green">💰</div>
+        <div><div class="stat-value" id="total-earnings">₹0</div><div class="stat-label">Total Earnings</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon orange">📦</div>
+        <div><div class="stat-value" id="total-orders">0</div><div class="stat-label">Completed Orders</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon blue">📅</div>
+        <div><div class="stat-value" id="this-month">₹0</div><div class="stat-label">This Month</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon teal">📈</div>
+        <div><div class="stat-value" id="avg-order">₹0</div><div class="stat-label">Avg Order Value</div></div>
+      </div>
+    </div>
+
+    <div class="section-grid">
+      <div class="card">
+        <div class="card-header"><h3>📊 Monthly Earnings Chart</h3></div>
+        <div class="card-body"><canvas id="monthlyChart" height="200"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>📋 Monthly Breakdown</h3></div>
+        <div class="card-body">
+          <div id="monthly-table"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('farmer')) throw new Error();
+    renderNavUser(); initSidebar();
+
+    async function loadEarnings() {
+      showLoading();
+      try {
+        const data = await api.users.getEarnings();
+        document.getElementById('total-earnings').textContent = formatCurrency(data.total);
+        document.getElementById('total-orders').textContent = data.orderCount;
+        const avg = data.orderCount ? Math.round(data.total / data.orderCount) : 0;
+        document.getElementById('avg-order').textContent = formatCurrency(avg);
+
+        const monthly = data.monthly || {};
+        const thisMonthKey = new Date().toLocaleString('default', { month: 'short', year: 'numeric' });
+        document.getElementById('this-month').textContent = formatCurrency(monthly[thisMonthKey] || 0);
+
+        const labels = Object.keys(monthly);
+        const values = Object.values(monthly);
+
+        new Chart(document.getElementById('monthlyChart'), {
+          type: 'line',
+          data: {
+            labels: labels.length ? labels : ['No Data'],
+            datasets: [{
+              label: 'Earnings (₹)',
+              data: values.length ? values : [0],
+              borderColor: '#2e7d32',
+              backgroundColor: 'rgba(46,125,50,0.1)',
+              fill: true,
+              tension: 0.4,
+              pointBackgroundColor: '#2e7d32',
+              pointRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v } } }
+          }
+        });
+
+        const tableEl = document.getElementById('monthly-table');
+        if (!labels.length) {
+          tableEl.innerHTML = '<p style="color:var(--text-muted)">No earnings data yet</p>';
+        } else {
+          tableEl.innerHTML = `<table><thead><tr><th>Month</th><th>Earnings</th></tr></thead>
+            <tbody>${labels.map((l, i) => `<tr><td>${l}</td><td>${formatCurrency(values[i])}</td></tr>`).join('')}</tbody>
+          </table>`;
+        }
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    loadEarnings();
+  </script>
+</body>
+</html>

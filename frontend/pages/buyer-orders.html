@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <a href="buyer-cart.html" style="color:#fff;position:relative">🛒 <span class="cart-badge" id="cart-badge" style="display:none">0</span></a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">B</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Buyer</div><div class="role" id="sidebar-role">buyer</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="buyer-dashboard.html" class="sidebar-link"><span class="icon">🏠</span> Dashboard</a>
+      <a href="buyer-browse.html" class="sidebar-link"><span class="icon">🛍️</span> Browse Products</a>
+      <a href="buyer-cart.html" class="sidebar-link"><span class="icon">🛒</span> My Cart</a>
+      <a href="buyer-orders.html" class="sidebar-link active"><span class="icon">📦</span> My Orders</a>
+      <div class="sidebar-section">More</div>
+      <a href="buyer-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header"><h1>📦 My Orders</h1><p>Track all your orders and their status</p></div>
+
+    <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap">
+      <button class="btn btn-primary btn-sm" onclick="filterOrders('all')" id="tab-all">All</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('pending')" id="tab-pending">⏳ Pending</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('accepted')" id="tab-accepted">✅ Accepted</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('delivered')" id="tab-delivered">🚚 Delivered</button>
+      <button class="btn btn-outline btn-sm" onclick="filterOrders('rejected')" id="tab-rejected">❌ Rejected</button>
+    </div>
+
+    <div id="orders-list"></div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('buyer')) throw new Error();
+    renderNavUser(); initSidebar(); updateCartBadge();
+
+    let allOrders = [];
+
+    async function loadOrders() {
+      showLoading();
+      try {
+        allOrders = await api.orders.getBuyer();
+        renderOrders(allOrders);
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    function filterOrders(status) {
+      document.querySelectorAll('[id^="tab-"]').forEach(b => b.className = 'btn btn-outline btn-sm');
+      document.getElementById('tab-' + status).className = 'btn btn-primary btn-sm';
+      const filtered = status === 'all' ? allOrders : allOrders.filter(o => o.status === status);
+      renderOrders(filtered);
+    }
+
+    function renderOrders(orders) {
+      const el = document.getElementById('orders-list');
+      if (!orders.length) {
+        el.innerHTML = `<div class="empty-state">
+          <div class="empty-icon">📦</div><h3>No orders found</h3>
+          <p><a href="buyer-browse.html" style="color:var(--primary)">Browse products</a> to place an order</p>
+        </div>`;
+        return;
+      }
+
+      el.innerHTML = orders.map(o => {
+        const steps = ['pending', 'accepted', 'delivered'];
+        const stepIdx = steps.indexOf(o.status);
+        return `
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-body">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+                <div>
+                  <div style="font-weight:700;font-size:1rem">${o.productName}</div>
+                  <div style="color:var(--text-muted);font-size:0.875rem">Qty: ${o.quantity} • ${formatCurrency(o.totalPrice)}</div>
+                  <div style="color:var(--text-muted);font-size:0.8rem;margin-top:4px">Ordered: ${formatDate(o.createdAt)}</div>
+                </div>
+                <div style="text-align:right">
+                  ${statusBadge(o.status)}
+                  <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">#${o._id.slice(-6).toUpperCase()}</div>
+                </div>
+              </div>
+              ${o.status !== 'rejected' ? `
+              <div style="margin-top:16px;display:flex;align-items:center;gap:0">
+                ${steps.map((step, i) => `
+                  <div style="display:flex;align-items:center;flex:1">
+                    <div style="width:28px;height:28px;border-radius:50%;background:${i <= stepIdx ? 'var(--primary)' : '#e0e0e0'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;flex-shrink:0">${i + 1}</div>
+                    <div style="font-size:0.75rem;margin-left:4px;color:${i <= stepIdx ? 'var(--primary)' : 'var(--text-muted)'};font-weight:${i <= stepIdx ? '600' : '400'}">${step.charAt(0).toUpperCase() + step.slice(1)}</div>
+                    ${i < steps.length - 1 ? `<div style="flex:1;height:2px;background:${i < stepIdx ? 'var(--primary)' : '#e0e0e0'};margin:0 8px"></div>` : ''}
+                  </div>`).join('')}
+              </div>` : ''}
+              ${o.status === 'delivered' ? `
+                <div style="margin-top:12px">
+                  <a href="buyer-product.html?id=${o.productId?._id || ''}" class="btn btn-outline btn-sm">⭐ Rate Product</a>
+                </div>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>

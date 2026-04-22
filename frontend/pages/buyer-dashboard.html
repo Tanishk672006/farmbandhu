@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buyer Dashboard - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <a href="buyer-cart.html" style="color:#fff;position:relative">🛒 <span class="cart-badge" id="cart-badge" style="display:none">0</span></a>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">B</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Buyer</div><div class="role" id="sidebar-role">buyer</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="buyer-dashboard.html" class="sidebar-link active"><span class="icon">🏠</span> Dashboard</a>
+      <a href="buyer-browse.html" class="sidebar-link"><span class="icon">🛍️</span> Browse Products</a>
+      <a href="buyer-cart.html" class="sidebar-link"><span class="icon">🛒</span> My Cart</a>
+      <a href="buyer-orders.html" class="sidebar-link"><span class="icon">📦</span> My Orders</a>
+      <div class="sidebar-section">More</div>
+      <a href="buyer-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Welcome, <span id="buyer-name">Buyer</span>! 🛒</h1>
+      <p>Fresh produce directly from farmers</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue">📦</div>
+        <div><div class="stat-value" id="stat-orders">0</div><div class="stat-label">Total Orders</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon orange">⏳</div>
+        <div><div class="stat-value" id="stat-pending">0</div><div class="stat-label">Pending Orders</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green">✅</div>
+        <div><div class="stat-value" id="stat-delivered">0</div><div class="stat-label">Delivered</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon teal">💰</div>
+        <div><div class="stat-value" id="stat-spent">₹0</div><div class="stat-label">Total Spent</div></div>
+      </div>
+    </div>
+
+    <!-- Recommended Products -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-header">
+        <h3>⭐ Recommended for You <span class="ai-badge">AI</span></h3>
+        <a href="buyer-browse.html" class="btn btn-sm btn-outline">Browse All</a>
+      </div>
+      <div class="card-body">
+        <div id="recommended-grid" class="products-grid"></div>
+      </div>
+    </div>
+
+    <!-- Recent Orders -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📦 Recent Orders</h3>
+        <a href="buyer-orders.html" class="btn btn-sm btn-outline">View All</a>
+      </div>
+      <div class="card-body">
+        <div id="recent-orders"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('buyer')) throw new Error();
+    renderNavUser(); initSidebar(); updateCartBadge();
+
+    const user = getUser();
+    document.getElementById('buyer-name').textContent = user.name.split(' ')[0];
+
+    async function loadDashboard() {
+      showLoading();
+      try {
+        const [orders, recommended] = await Promise.all([
+          api.orders.getBuyer(),
+          api.ai.recommendations()
+        ]);
+
+        document.getElementById('stat-orders').textContent = orders.length;
+        document.getElementById('stat-pending').textContent = orders.filter(o => o.status === 'pending').length;
+        document.getElementById('stat-delivered').textContent = orders.filter(o => o.status === 'delivered').length;
+        const spent = orders.reduce((s, o) => s + o.totalPrice, 0);
+        document.getElementById('stat-spent').textContent = formatCurrency(spent);
+
+        // Recommended
+        const recGrid = document.getElementById('recommended-grid');
+        if (!recommended.length) {
+          recGrid.innerHTML = '<p style="color:var(--text-muted)">No products available yet</p>';
+        } else {
+          recGrid.innerHTML = recommended.slice(0, 4).map(p => `
+            <div class="product-card">
+              ${productImg(p.image, p.name)}
+              <div class="product-card-body">
+                <div class="product-card-name">${p.name}</div>
+                <div class="product-card-farmer">👨‍🌾 ${p.farmerName} • 📍 ${p.farmerLocation || 'N/A'}</div>
+                <div class="product-card-price">${formatCurrency(p.price)} <span>/ ${p.unit}</span></div>
+                <div class="product-card-actions">
+                  <button class="btn btn-primary btn-sm" onclick='addToCart(${JSON.stringify(p)})'>🛒 Add to Cart</button>
+                  <a href="buyer-product.html?id=${p._id}" class="btn btn-outline btn-sm">View</a>
+                </div>
+              </div>
+            </div>`).join('');
+        }
+
+        // Recent orders
+        const recentEl = document.getElementById('recent-orders');
+        if (!orders.length) {
+          recentEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📦</div><h3>No orders yet</h3><p><a href="buyer-browse.html" style="color:var(--primary)">Browse products</a> to place your first order</p></div>';
+        } else {
+          recentEl.innerHTML = `<div class="table-wrapper"><table>
+            <thead><tr><th>Product</th><th>Qty</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead>
+            <tbody>${orders.slice(0, 5).map(o => `<tr>
+              <td>${o.productName}</td>
+              <td>${o.quantity}</td>
+              <td>${formatCurrency(o.totalPrice)}</td>
+              <td>${formatDate(o.createdAt)}</td>
+              <td>${statusBadge(o.status)}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>`;
+        }
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    loadDashboard();
+  </script>
+  <script src="../js/buyer.js"></script>
+</body>
+</html>

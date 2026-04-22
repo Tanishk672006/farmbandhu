@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up - FarmAssist</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { background: linear-gradient(135deg, #1b5e20, #2e7d32, #43a047); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .auth-card { background: #fff; border-radius: 20px; padding: 40px; width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+    .auth-logo { text-align: center; margin-bottom: 24px; }
+    .auth-logo .icon { font-size: 2.5rem; }
+    .auth-logo h1 { font-size: 1.6rem; font-weight: 800; color: var(--primary-dark); margin-top: 8px; }
+    .auth-logo p { color: var(--text-muted); font-size: 0.875rem; margin-top: 4px; }
+    .auth-footer { text-align: center; margin-top: 16px; font-size: 0.875rem; color: var(--text-muted); }
+    .auth-footer a { color: var(--primary); font-weight: 600; }
+    .role-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 20px; }
+    .role-option { border: 2px solid var(--border); border-radius: 10px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .role-option:hover { border-color: var(--primary-light); }
+    .role-option.selected { border-color: var(--primary); background: #e8f5e9; }
+    .role-option .r-icon { font-size: 1.5rem; }
+    .role-option .r-name { font-size: 0.75rem; font-weight: 600; margin-top: 4px; color: var(--text-muted); }
+    .role-option.selected .r-name { color: var(--primary); }
+    #error-msg { display: none; }
+  </style>
+</head>
+<body>
+  <div class="auth-card">
+    <div class="auth-logo">
+  <div class="icon">
+    <img src="assets/logo.png" style="height:60px;">
+  </div>
+  <h1>Create Account</h1>
+  <p>Join FarmBandhu and start trading directly</p>
+</div>
+
+    <div id="error-msg" class="alert alert-error">⚠️ <span id="error-text"></span></div>
+
+    <form id="signup-form">
+      <div class="form-group">
+        <label class="form-label">Select Your Role</label>
+        <div class="role-selector">
+          <div class="role-option" data-role="farmer" onclick="selectRole('farmer')">
+            <div class="r-icon">👨‍🌾</div>
+            <div class="r-name">Farmer</div>
+          </div>
+          <div class="role-option" data-role="buyer" onclick="selectRole('buyer')">
+            <div class="r-icon">🛒</div>
+            <div class="r-name">Buyer</div>
+          </div>
+          <div class="role-option" data-role="municipal" onclick="selectRole('municipal')">
+            <div class="r-icon">🏛️</div>
+            <div class="r-name">Municipal</div>
+          </div>
+        </div>
+        <input type="hidden" id="role" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" id="name" class="form-control" placeholder="Your full name" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input type="tel" id="phone" class="form-control" placeholder="10-digit number">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" id="email" class="form-control" placeholder="you@example.com" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Location / City</label>
+        <input type="text" id="location" class="form-control" placeholder="e.g. Pune, Maharashtra">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="password" class="form-control" placeholder="Min 6 characters" required minlength="6">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full" id="signup-btn">Create Account</button>
+    </form>
+
+    <div class="auth-footer">
+      Already have an account? <a href="login.html">Sign in</a>
+    </div>
+    <div class="auth-footer" style="margin-top:8px">
+      <a href="index.html">← Back to Home</a>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    // Pre-select role from URL param
+    const params = new URLSearchParams(window.location.search);
+    const preRole = params.get('role');
+    if (preRole) selectRole(preRole);
+
+    function selectRole(role) {
+      document.querySelectorAll('.role-option').forEach(el => el.classList.remove('selected'));
+      const el = document.querySelector(`[data-role="${role}"]`);
+      if (el) el.classList.add('selected');
+      document.getElementById('role').value = role;
+    }
+
+    document.getElementById('signup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('signup-btn');
+      const errMsg = document.getElementById('error-msg');
+      const errText = document.getElementById('error-text');
+      const role = document.getElementById('role').value;
+
+      if (!role) { errText.textContent = 'Please select a role'; errMsg.style.display = 'flex'; return; }
+
+      btn.textContent = 'Creating account...'; btn.disabled = true;
+      errMsg.style.display = 'none';
+
+      try {
+        const data = await api.auth.register({
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+          role,
+          location: document.getElementById('location').value,
+          phone: document.getElementById('phone').value
+        });
+        setAuth(data.token, data.user);
+        const map = { farmer: 'pages/farmer-dashboard.html', buyer: 'pages/buyer-dashboard.html', municipal: 'pages/municipal-dashboard.html' };
+        window.location.href = map[data.user.role];
+      } catch (err) {
+        errText.textContent = err.message;
+        errMsg.style.display = 'flex';
+        btn.textContent = 'Create Account'; btn.disabled = false;
+      }
+    });
+  </script>
+  <script src="../js/signup.js"></script>
+</body>
+</html>

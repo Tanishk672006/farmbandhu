@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Products - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">F</div>
+        <div class="sidebar-user-info">
+          <div class="name" id="sidebar-name">Farmer</div>
+          <div class="role" id="sidebar-role">farmer</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="farmer-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+      <a href="farmer-products.html" class="sidebar-link active"><span class="icon">🌿</span> My Products</a>
+      <a href="farmer-orders.html" class="sidebar-link"><span class="icon">📦</span> Orders</a>
+      <a href="farmer-earnings.html" class="sidebar-link"><span class="icon">💰</span> Earnings</a>
+      <div class="sidebar-section">Tools</div>
+      <a href="farmer-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Features</a>
+      <a href="farmer-profile.html" class="sidebar-link"><span class="icon">👤</span> Profile</a>
+      <a href="schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1>🌿 My Products</h1>
+        <p>Manage your crop listings</p>
+      </div>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add Product</button>
+    </div>
+
+    <div id="products-grid" class="products-grid"></div>
+  </main>
+
+  <!-- Add/Edit Product Modal -->
+  <div class="modal-overlay hidden" id="product-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">Add Product</h3>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="product-form" enctype="multipart/form-data">
+          <input type="hidden" id="edit-id">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Crop Name *</label>
+              <input type="text" id="p-name" class="form-control" placeholder="e.g. Tomato" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select id="p-category" class="form-control">
+                <option>Vegetables</option><option>Fruits</option><option>Grains</option>
+                <option>Pulses</option><option>Spices</option><option>Dairy</option><option>Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Price (₹) *</label>
+              <input type="number" id="p-price" class="form-control" placeholder="Per unit" required min="1">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Quantity *</label>
+              <input type="number" id="p-quantity" class="form-control" placeholder="Available qty" required min="1">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Unit</label>
+              <select id="p-unit" class="form-control">
+                <option>kg</option><option>quintal</option><option>ton</option>
+                <option>dozen</option><option>piece</option><option>litre</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Season</label>
+              <select id="p-season" class="form-control">
+                <option>All</option><option>Summer</option><option>Winter</option>
+                <option>Monsoon</option><option>Spring</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea id="p-description" class="form-control" rows="2" placeholder="Brief description..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Product Image</label>
+            <input type="file" id="p-image" class="form-control" accept="image/*">
+            <div class="form-hint">Max 5MB. JPG, PNG, WebP supported.</div>
+          </div>
+          <div id="ai-quality-result" style="display:none" class="ai-card" style="margin-top:8px">
+            <div class="ai-card-header"><span>🤖</span><h4>AI Quality Check</h4><span class="ai-badge">AI</span></div>
+            <div class="ai-result" id="quality-text"></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveProduct()" id="save-btn">Save Product</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('farmer')) throw new Error();
+    renderNavUser(); initSidebar();
+
+    async function loadProducts() {
+      showLoading();
+      try {
+        const products = await api.products.getMy();
+        const grid = document.getElementById('products-grid');
+        if (!products.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+            <div class="empty-icon">🌿</div>
+            <h3>No products yet</h3>
+            <p>Add your first crop listing to start selling</p>
+            <button class="btn btn-primary" style="margin-top:16px" onclick="openAddModal()">+ Add Product</button>
+          </div>`;
+          return;
+        }
+        grid.innerHTML = products.map(p => `
+          <div class="product-card">
+            ${productImg(p.image, p.name)}
+            <div class="product-card-body">
+              <div class="product-card-name">${p.name}</div>
+              <div class="product-card-farmer">📍 ${p.farmerLocation || 'N/A'} • ${p.category}</div>
+              <div class="product-card-price">${formatCurrency(p.price)} <span>/ ${p.unit}</span></div>
+              <div class="product-card-meta">
+                <span class="product-card-qty">Stock: ${p.quantity} ${p.unit}</span>
+                <span class="badge ${p.available ? 'badge-accepted' : 'badge-rejected'}">${p.available ? 'Active' : 'Inactive'}</span>
+              </div>
+              <div class="product-card-actions">
+                <button class="btn btn-outline btn-sm" onclick="openEditModal('${p._id}')">✏️ Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p._id}')">🗑️ Delete</button>
+              </div>
+            </div>
+          </div>`).join('');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    let editingId = null;
+    function openAddModal() {
+      editingId = null;
+      document.getElementById('modal-title').textContent = 'Add Product';
+      document.getElementById('product-form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('ai-quality-result').style.display = 'none';
+      document.getElementById('product-modal').classList.remove('hidden');
+    }
+
+    async function openEditModal(id) {
+      editingId = id;
+      document.getElementById('modal-title').textContent = 'Edit Product';
+      try {
+        const p = await api.products.getOne(id);
+        document.getElementById('p-name').value = p.name;
+        document.getElementById('p-category').value = p.category;
+        document.getElementById('p-price').value = p.price;
+        document.getElementById('p-quantity').value = p.quantity;
+        document.getElementById('p-unit').value = p.unit;
+        document.getElementById('p-season').value = p.season;
+        document.getElementById('p-description').value = p.description;
+        document.getElementById('product-modal').classList.remove('hidden');
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function closeModal() { document.getElementById('product-modal').classList.add('hidden'); }
+
+    // AI quality check on image select
+    document.getElementById('p-image').addEventListener('change', async () => {
+      try {
+        const result = await api.ai.imageQuality();
+        const el = document.getElementById('ai-quality-result');
+        const colors = { 'Good Quality': '#2e7d32', 'Average Quality': '#e65100', 'Poor Quality': '#c62828' };
+        document.getElementById('quality-text').innerHTML = `Quality: <strong style="color:${colors[result.quality]}">${result.quality}</strong> (Confidence: ${result.confidence})`;
+        el.style.display = 'block';
+      } catch (e) {}
+    });
+
+    async function saveProduct() {
+      const btn = document.getElementById('save-btn');
+      btn.textContent = 'Saving...'; btn.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('name', document.getElementById('p-name').value);
+        fd.append('category', document.getElementById('p-category').value);
+        fd.append('price', document.getElementById('p-price').value);
+        fd.append('quantity', document.getElementById('p-quantity').value);
+        fd.append('unit', document.getElementById('p-unit').value);
+        fd.append('season', document.getElementById('p-season').value);
+        fd.append('description', document.getElementById('p-description').value);
+        const imgFile = document.getElementById('p-image').files[0];
+        if (imgFile) fd.append('image', imgFile);
+
+        if (editingId) await api.products.update(editingId, fd);
+        else await api.products.create(fd);
+
+        showToast(editingId ? 'Product updated!' : 'Product added!');
+        closeModal();
+        loadProducts();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.textContent = 'Save Product'; btn.disabled = false;
+      }
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm('Delete this product?')) return;
+      try {
+        await api.products.delete(id);
+        showToast('Product deleted');
+        loadProducts();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmers - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">M</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Authority</div><div class="role" id="sidebar-role">municipal</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="municipal-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+      <a href="municipal-farmers.html" class="sidebar-link active"><span class="icon">👨‍🌾</span> Farmers</a>
+      <a href="municipal-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+      <a href="municipal-schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Gov Schemes</a>
+      <a href="municipal-activity.html" class="sidebar-link"><span class="icon">📈</span> Activity</a>
+      <div class="sidebar-section">AI Tools</div>
+      <a href="municipal-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Monitor</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header"><h1>👨‍🌾 Registered Farmers</h1><p>Monitor all farmers on the platform</p></div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>All Farmers</h3>
+        <input type="text" id="search-farmer" class="form-control" placeholder="Search farmers..." style="width:220px" oninput="filterFarmers(this.value)">
+      </div>
+      <div class="card-body">
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Location</th><th>Crops</th><th>Joined</th></tr></thead>
+            <tbody id="farmers-tbody"></tbody>
+          </table>
+        </div>
+        <div id="farmers-empty" class="empty-state" style="display:none">
+          <div class="empty-icon">👨‍🌾</div><h3>No farmers found</h3>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('municipal')) throw new Error();
+    renderNavUser(); initSidebar();
+
+    let allFarmers = [];
+
+    async function loadFarmers() {
+      showLoading();
+      try {
+        allFarmers = await api.users.getFarmers();
+        renderFarmers(allFarmers);
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    function filterFarmers(val) {
+      const filtered = allFarmers.filter(f =>
+        f.name.toLowerCase().includes(val.toLowerCase()) ||
+        f.email.toLowerCase().includes(val.toLowerCase()) ||
+        (f.location || '').toLowerCase().includes(val.toLowerCase())
+      );
+      renderFarmers(filtered);
+    }
+
+    function renderFarmers(farmers) {
+      const tbody = document.getElementById('farmers-tbody');
+      const empty = document.getElementById('farmers-empty');
+      if (!farmers.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+      empty.style.display = 'none';
+      tbody.innerHTML = farmers.map(f => `
+        <tr>
+          <td><strong>${f.name}</strong></td>
+          <td>${f.email}</td>
+          <td>${f.phone || '—'}</td>
+          <td>📍 ${f.location || '—'}</td>
+          <td>${(f.crops || []).join(', ') || '—'}</td>
+          <td>${formatDate(f.createdAt)}</td>
+        </tr>`).join('');
+    }
+
+    loadFarmers();
+  </script>
+</body>
+</html>

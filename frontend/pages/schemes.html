@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Government Schemes - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+     <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">U</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">User</div><div class="role" id="sidebar-role">user</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header"><h1>🏛️ Government Schemes</h1><p>Latest agricultural schemes and subsidies</p></div>
+    <div id="schemes-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px"></div>
+  </main>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    const user = getUser();
+    if (!user) { window.location.href = '../login.html'; }
+    renderNavUser(); initSidebar();
+
+    // Dynamic sidebar based on role
+    const navLinks = {
+      farmer: `<div class="sidebar-section">Main</div>
+        <a href="farmer-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+        <a href="farmer-products.html" class="sidebar-link"><span class="icon">🌿</span> My Products</a>
+        <a href="farmer-orders.html" class="sidebar-link"><span class="icon">📦</span> Orders</a>
+        <a href="farmer-earnings.html" class="sidebar-link"><span class="icon">💰</span> Earnings</a>
+        <a href="farmer-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Features</a>
+        <a href="farmer-profile.html" class="sidebar-link"><span class="icon">👤</span> Profile</a>
+        <a href="schemes.html" class="sidebar-link active"><span class="icon">🏛️</span> Gov Schemes</a>`,
+      buyer: `<div class="sidebar-section">Main</div>
+        <a href="buyer-dashboard.html" class="sidebar-link"><span class="icon">🏠</span> Dashboard</a>
+        <a href="buyer-browse.html" class="sidebar-link"><span class="icon">🛍️</span> Browse Products</a>
+        <a href="buyer-cart.html" class="sidebar-link"><span class="icon">🛒</span> My Cart</a>
+        <a href="buyer-orders.html" class="sidebar-link"><span class="icon">📦</span> My Orders</a>
+        <a href="buyer-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+        <a href="schemes.html" class="sidebar-link active"><span class="icon">🏛️</span> Gov Schemes</a>`,
+      municipal: `<div class="sidebar-section">Main</div>
+        <a href="municipal-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+        <a href="municipal-farmers.html" class="sidebar-link"><span class="icon">👨‍🌾</span> Farmers</a>
+        <a href="municipal-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+        <a href="municipal-schemes.html" class="sidebar-link"><span class="icon">🏛️</span> Manage Schemes</a>
+        <a href="schemes.html" class="sidebar-link active"><span class="icon">🏛️</span> View Schemes</a>`
+    };
+    document.getElementById('sidebar-nav').innerHTML = navLinks[user?.role] || '';
+
+    async function loadSchemes() {
+      showLoading();
+      try {
+        const schemes = await api.schemes.getAll();
+        const grid = document.getElementById('schemes-grid');
+        if (!schemes.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+            <div class="empty-icon">🏛️</div><h3>No schemes available</h3>
+            <p>Check back later for government announcements</p>
+          </div>`;
+          return;
+        }
+        grid.innerHTML = schemes.map(s => `
+          <div class="card">
+            <div style="background:linear-gradient(135deg,#1b5e20,#2e7d32);padding:16px 20px;border-radius:12px 12px 0 0">
+              <h3 style="color:#fff;font-size:1rem;font-weight:700">${s.title}</h3>
+            </div>
+            <div class="card-body">
+              <p style="font-size:0.875rem;color:var(--text-muted);margin-bottom:12px">${s.description}</p>
+              ${s.eligibility ? `<div style="font-size:0.8rem;margin-bottom:6px"><strong>Eligibility:</strong> ${s.eligibility}</div>` : ''}
+              ${s.deadline ? `<div style="font-size:0.8rem;color:var(--secondary);font-weight:600">⏰ Deadline: ${s.deadline}</div>` : ''}
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px">Posted: ${formatDate(s.createdAt)}</div>
+            </div>
+          </div>`).join('');
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    loadSchemes();
+  </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Government Schemes - FarmAssist</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div id="loading" class="loading-overlay"><div class="spinner"></div></div>
+  <nav class="navbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="hamburger" id="hamburger">☰</button>
+      <div class="navbar-brand">
+  <img src="../assets/logo.png" style="height:35px;vertical-align:middle;margin-right:8px;">
+  FarmBandhu
+</div>
+    </div>
+    <div class="navbar-user">
+      <span class="user-name" id="nav-user-name"></span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">M</div>
+        <div class="sidebar-user-info"><div class="name" id="sidebar-name">Authority</div><div class="role" id="sidebar-role">municipal</div></div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a href="municipal-dashboard.html" class="sidebar-link"><span class="icon">📊</span> Dashboard</a>
+      <a href="municipal-farmers.html" class="sidebar-link"><span class="icon">👨‍🌾</span> Farmers</a>
+      <a href="municipal-complaints.html" class="sidebar-link"><span class="icon">📝</span> Complaints</a>
+      <a href="municipal-schemes.html" class="sidebar-link active"><span class="icon">🏛️</span> Gov Schemes</a>
+      <a href="municipal-activity.html" class="sidebar-link"><span class="icon">📈</span> Activity</a>
+      <div class="sidebar-section">AI Tools</div>
+      <a href="municipal-ai.html" class="sidebar-link"><span class="icon">🤖</span> AI Monitor</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div><h1>🏛️ Government Schemes</h1><p>Manage agricultural schemes and announcements</p></div>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add Scheme</button>
+    </div>
+
+    <div id="schemes-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px"></div>
+  </main>
+
+  <!-- Modal -->
+  <div class="modal-overlay hidden" id="scheme-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">Add Scheme</h3>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-id">
+        <div class="form-group">
+          <label class="form-label">Scheme Title *</label>
+          <input type="text" id="s-title" class="form-control" placeholder="e.g. PM Kisan Samman Nidhi" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description *</label>
+          <textarea id="s-desc" class="form-control" rows="4" placeholder="Describe the scheme..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Eligibility</label>
+          <input type="text" id="s-eligibility" class="form-control" placeholder="Who can apply?">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Application Deadline</label>
+          <input type="text" id="s-deadline" class="form-control" placeholder="e.g. 31 March 2025">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveScheme()">Save Scheme</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/utils.js"></script>
+  <script>
+    if (!requireAuth('municipal')) throw new Error();
+    renderNavUser(); initSidebar();
+
+    let editingId = null;
+
+    async function loadSchemes() {
+      showLoading();
+      try {
+        const schemes = await api.schemes.getAll();
+        const grid = document.getElementById('schemes-grid');
+        if (!schemes.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+            <div class="empty-icon">🏛️</div><h3>No schemes added yet</h3>
+            <button class="btn btn-primary" style="margin-top:16px" onclick="openAddModal()">+ Add First Scheme</button>
+          </div>`;
+          return;
+        }
+        grid.innerHTML = schemes.map(s => `
+          <div class="card">
+            <div class="card-body">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+                <h3 style="font-size:1rem;font-weight:700">${s.title}</h3>
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-outline btn-sm" onclick="openEditModal('${s._id}')">✏️</button>
+                  <button class="btn btn-danger btn-sm" onclick="deleteScheme('${s._id}')">🗑️</button>
+                </div>
+              </div>
+              <p style="font-size:0.875rem;color:var(--text-muted);margin-bottom:12px">${s.description}</p>
+              ${s.eligibility ? `<div style="font-size:0.8rem;margin-bottom:6px"><strong>Eligibility:</strong> ${s.eligibility}</div>` : ''}
+              ${s.deadline ? `<div style="font-size:0.8rem;color:var(--secondary)"><strong>Deadline:</strong> ${s.deadline}</div>` : ''}
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">Added: ${formatDate(s.createdAt)}</div>
+            </div>
+          </div>`).join('');
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { hideLoading(); }
+    }
+
+    function openAddModal() {
+      editingId = null;
+      document.getElementById('modal-title').textContent = 'Add Scheme';
+      document.getElementById('s-title').value = '';
+      document.getElementById('s-desc').value = '';
+      document.getElementById('s-eligibility').value = '';
+      document.getElementById('s-deadline').value = '';
+      document.getElementById('scheme-modal').classList.remove('hidden');
+    }
+
+    async function openEditModal(id) {
+      editingId = id;
+      document.getElementById('modal-title').textContent = 'Edit Scheme';
+      try {
+        const schemes = await api.schemes.getAll();
+        const s = schemes.find(x => x._id === id);
+        if (!s) return;
+        document.getElementById('s-title').value = s.title;
+        document.getElementById('s-desc').value = s.description;
+        document.getElementById('s-eligibility').value = s.eligibility || '';
+        document.getElementById('s-deadline').value = s.deadline || '';
+        document.getElementById('scheme-modal').classList.remove('hidden');
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function closeModal() { document.getElementById('scheme-modal').classList.add('hidden'); }
+
+    async function saveScheme() {
+      const body = {
+        title: document.getElementById('s-title').value,
+        description: document.getElementById('s-desc').value,
+        eligibility: document.getElementById('s-eligibility').value,
+        deadline: document.getElementById('s-deadline').value
+      };
+      if (!body.title || !body.description) return showToast('Title and description required', 'warning');
+      try {
+        if (editingId) await api.schemes.update(editingId, body);
+        else await api.schemes.create(body);
+        showToast(editingId ? 'Scheme updated!' : 'Scheme added!');
+        closeModal();
+        loadSchemes();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function deleteScheme(id) {
+      if (!confirm('Delete this scheme?')) return;
+      try {
+        await api.schemes.delete(id);
+        showToast('Scheme deleted');
+        loadSchemes();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    loadSchemes();
+  </script>
+</body>
+</html>
